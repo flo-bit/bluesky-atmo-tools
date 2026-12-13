@@ -23,7 +23,7 @@ pnpm build
 pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8796
 ```
 
-Set `SHOTS` to an absolute directory for Playwright screenshots. `pnpm art` regenerates the PNG icons and share preview from `static/icon.svg` and the local font. The build in `build/` uses **production** OAuth metadata: check public pages and headers locally, but use Vite dev for loopback sign-in. The large HLS player chunk is loaded on demand, not on sign-in.
+Set `SHOTS` to an absolute directory for Playwright screenshots. `pnpm art` regenerates the SVG, PNG icons and share preview from the Sketchy Icons magnifier and local Figtree font. The build in `build/` uses **production** OAuth metadata: check public pages and headers locally, but use Vite dev for loopback sign-in. The large HLS player chunk is loaded on demand, not on sign-in.
 
 ## Search
 
