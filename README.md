@@ -25,6 +25,8 @@ pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8796
 
 Set `SHOTS` to an absolute directory for Playwright screenshots. `pnpm art` regenerates the SVG, PNG icons and share preview from the Sketchy Icons magnifier and local Figtree font. The build in `build/` uses **production** OAuth metadata: check public pages and headers locally, but use Vite dev for loopback sign-in. The large HLS player chunk is loaded on demand, not on sign-in.
 
+The [semantic search lab](lab/semantic/README.md) runs separately with `pnpm lab` on port 58436. It uses only fictional posts, with optional local models, and is not included in the production site.
+
 ## Search
 
 Press `/` or focus the field. **In…** opens the collection picker. Search covers likes, posts, reposts and incoming direct replies, plus bookmarks by default for accounts with bookmark access. Choose one or more collections to narrow it, or reset to the default. A post appears once by URI. Tap, hover or focus and activate the small icons on the right of the engagement counts for the matching collections and any applicable private service and date details. Repeated `in:` filters are alternatives, not requirements to belong to every collection. All other filter groups narrow that union. `in:replies` means replies to you; `in:posts is:reply` finds your own outgoing replies.
