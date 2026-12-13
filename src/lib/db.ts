@@ -1,3 +1,4 @@
+import type { BulkPage } from './bootstrap';
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { AppBskyFeedDefs } from '@atcute/bluesky';
 import {
@@ -48,6 +49,7 @@ export interface Checkpoint {
 	source: CheckpointKey;
 	cursor?: string;
 	head?: string;
+	bulk?: number;
 	// A separate walk from a newer first record down to head, never the older tail.
 	catchup?: { first: string; cursor: string };
 	retryAfter?: string;
@@ -76,6 +78,8 @@ type Meta =
 	| BookmarkMeta
 	| Retry
 	| Schedule
+	| BulkPage
+	| { source: '$bootstrap' }
 	| { source: '$updates'; firstStamp: number; stamp: number };
 function provenance(
 	previous: Meta | undefined,
@@ -193,6 +197,7 @@ export class Archive extends Dexie {
 			unresolved?: Post['uri'][];
 			bookmarks?: BookmarkBatch;
 			pageCursor?: string;
+			consumed?: BulkPage['source'];
 			dates?: Record<string, number>;
 		} = {}
 	) {
@@ -288,6 +293,7 @@ export class Archive extends Dexie {
 				});
 				await this.posts.bulkPut(changes);
 			}
+			if (extra.consumed) await this.meta.delete(extra.consumed);
 			if (checkpoint) await this.meta.put(checkpoint);
 			if (extra.threads?.length)
 				await this.threadMeta.bulkPut(extra.threads.map((uri) => ({ uri, repliesFetchedAt: now })));

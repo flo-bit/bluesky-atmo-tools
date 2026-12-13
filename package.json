@@ -22,7 +22,11 @@
 	"dependencies": {
 		"@atcute/atproto": "^5.0.0",
 		"@atcute/bluesky": "^5.0.1",
+		"@atcute/car": "^6.1.1",
+		"@atcute/cbor": "^2.3.8",
+		"@atcute/cid": "^2.5.0",
 		"@atcute/client": "^6.0.0",
+		"@atcute/mst": "^1.1.1",
 		"@atmo-dev/kit": "0.46.1",
 		"@fontsource-variable/figtree": "^5.3.1",
 		"@internationalized/date": "3.12.4",

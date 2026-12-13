@@ -194,9 +194,21 @@ importers:
       '@atcute/bluesky':
         specifier: ^5.0.1
         version: 5.0.1(@atcute/lexicons@3.0.0)
+      '@atcute/car':
+        specifier: ^6.1.1
+        version: 6.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
+      '@atcute/cbor':
+        specifier: ^2.3.8
+        version: 2.3.8(@atcute/cid@2.5.0)
+      '@atcute/cid':
+        specifier: ^2.5.0
+        version: 2.5.0
       '@atcute/client':
         specifier: ^6.0.0
         version: 6.0.0(@atcute/lexicons@3.0.0)(typescript@6.0.3)
+      '@atcute/mst':
+        specifier: ^1.1.1
+        version: 1.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)
       '@atmo-dev/kit':
         specifier: 0.46.1
         version: 0.46.1(patch_hash=c8b291a7de44c0014568bf616da56c9b417b9e52b4aaf3afc5dcda9ebecb6591)(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@sveltejs/kit@3.5.2(@sveltejs/vite-plugin-svelte@7.3.3(svelte@5.60.2(@typescript-eslint/types@8.75.0))(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)))(svelte@5.60.2(@typescript-eslint/types@8.75.0))(typescript@6.0.3)(vite@8.4.2(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)))(@tiptap/extensions@3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))(@tiptap/pm@3.35.2))(svelte@5.60.2(@typescript-eslint/types@8.75.0))(tailwindcss@4.3.5)(typescript@6.0.3)
@@ -339,6 +351,12 @@ packages:
 
   '@atcute/lexicons@3.0.0':
     resolution: {integrity: sha512-WhxLz99CiUcVJ+g8ZuJdn1V9Ji7pJE2PKMnP/bUbAjw9huwLcG8B44FRNj+dlY0LhN7J0H0fusUIYq7pX+iX1g==}
+
+  '@atcute/mst@1.1.1':
+    resolution: {integrity: sha512-QWoW69Pg5RWrc0B98Cp5K4UjeXI+2vzBrWmoBUW4nSR51LsamOnG9HsWovcOoCRhnj1ZYAMlnAc5Eh8+gJFoSA==}
+    peerDependencies:
+      '@atcute/cbor': ^2.0.0
+      '@atcute/cid': ^2.5.0
 
   '@atcute/multibase@1.2.5':
     resolution: {integrity: sha512-cReTONgYpQo/VHD3ZmzPNoyBKJgSk1J4h//cvvdVVJBMar+SjlQ/sUXeTjQfuyfmDKv+TLKhmutLcvbMcQ9Rvw==}
@@ -2789,6 +2807,12 @@ snapshots:
       '@oomfware/eval': 0.1.0
       '@standard-schema/spec': 1.1.0
       esm-env: 1.2.2
+
+  '@atcute/mst@1.1.1(@atcute/cbor@2.3.8(@atcute/cid@2.5.0))(@atcute/cid@2.5.0)':
+    dependencies:
+      '@atcute/cbor': 2.3.8(@atcute/cid@2.5.0)
+      '@atcute/cid': 2.5.0
+      '@atcute/uint8array': 1.2.1
 
   '@atcute/multibase@1.2.5':
     dependencies:

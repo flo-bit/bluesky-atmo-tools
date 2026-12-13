@@ -7,8 +7,8 @@ const minute = 60_000;
 export function isProvider(job: Job): job is Provider {
 	return providers.some((p) => p === job);
 }
-function position({ cursor, catchup, head, retryAfter, source }: Checkpoint) {
-	return JSON.stringify([cursor, catchup?.cursor, head, source === 'replies' && retryAfter]);
+function position({ cursor, catchup, head, retryAfter, source, bulk }: Checkpoint) {
+	return JSON.stringify([cursor, catchup?.cursor, head, source === 'replies' && retryAfter, bulk]);
 }
 
 export function shouldWake(schedule: Schedule) {

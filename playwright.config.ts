@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test';
-const baseURL = 'http://127.0.0.1:5189';
+const port = Number(process.env.TEST_PORT ?? 5189);
+const baseURL = `http://127.0.0.1:${port}`;
 export default defineConfig({
 	testDir: 'tests',
 	expect: { timeout: 15000 },
@@ -8,9 +9,9 @@ export default defineConfig({
 	outputDir: 'test-results',
 	use: { baseURL },
 	webServer: {
-		command: 'pnpm dev --port 5189',
+		command: `pnpm dev --port ${port}`,
 		url: baseURL,
-		reuseExistingServer: true,
+		reuseExistingServer: !process.env.TEST_PORT,
 		timeout: 120000
 	},
 	projects: [

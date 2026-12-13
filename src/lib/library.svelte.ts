@@ -3,6 +3,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import type { UserState } from '@svelte-atproto/oauth/browser';
 import { providers, authorized } from './bookmarks';
 import { Archive } from './db';
+import { bootstrap } from './bootstrap';
 import { publicSources } from './scope';
 import type { Order } from './query';
 import type { Group } from './collection';
@@ -136,6 +137,7 @@ export class Library {
 			if (!did || signal.aborted) return;
 			const db = (archive = new Archive(fixtures ? 'local-demo' : did));
 			const { client, permissions } = session;
+			const pds = session.agent?.session.info.aud;
 			const jobs = [...publicSources, ...(fixtures ? providers : authorized(did, permissions))];
 			const failures = new SvelteSet<Job>(fixtures && fail ? ['eurosky', 'reposts'] : []);
 			const pass = async (job: Job, continuation: boolean): Promise<Status> => {
@@ -151,6 +153,7 @@ export class Library {
 					signal,
 					continuation,
 					changed: () => {},
+					bootstrap: pds ? bootstrap(did, pds) : undefined,
 					pageBudget: 5,
 					parentBudget: 25
 				};

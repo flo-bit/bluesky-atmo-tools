@@ -1,4 +1,5 @@
 import type {} from '@atcute/atproto';
+import { bulkPage, discard, prepare, type Bootstrap, type BulkPage } from './bootstrap';
 import { Client, ok, simpleFetchHandler } from '@atcute/client';
 import { usable, type Archive, type Checkpoint, type Post, type Source } from './db';
 import type { PermissionSnapshot } from '@svelte-atproto/oauth/permissions';
@@ -27,6 +28,7 @@ export interface Sync {
 	changed: (posts: Post[], progress?: string) => void;
 	// UI refreshes are finite. A later Continue resumes from the committed cursor.
 	pageBudget?: number;
+	bootstrap?: Bootstrap;
 	parentBudget?: number;
 	// Fast continuation passes are for advancing history, not retrying omissions.
 	continuation?: boolean;
@@ -36,9 +38,13 @@ export interface Sync {
 // `head` is joined to the historical walk. A newer first record becomes head
 // only after we've closed the gap. Always sample the top before either walk.
 export async function collect(
-	{ db, signal, changed, pageBudget = 5 }: Sync,
+	{ db, signal, changed, pageBudget = 5, bootstrap }: Sync,
 	source: Collection,
-	read: (cursor?: string, state?: Checkpoint) => Promise<Page>,
+	read: (
+		cursor?: string,
+		state?: Checkpoint,
+		bulk?: Awaited<ReturnType<typeof bulkPage>>
+	) => Promise<Page>,
 	key: Checkpoint['source'] = source
 ) {
 	const state = await db.checkpoint(key);
@@ -52,7 +58,7 @@ export async function collect(
 		} else state.head = state.first;
 		delete state.first;
 	}
-	async function commit(page: Page, pageCursor?: string) {
+	async function commit(page: Page, pageCursor?: string, consumed?: BulkPage['source']) {
 		signal.throwIfAborted();
 		delete state.pending;
 		delete state.pendingDates;
@@ -64,6 +70,7 @@ export async function collect(
 			);
 		}
 		await db.save(source, page.posts, signal, state, {
+			consumed,
 			bookmarks: page.bookmarks,
 			dates: page.dates,
 			pageCursor
@@ -81,6 +88,7 @@ export async function collect(
 	let newer = false;
 	if (top) {
 		const first = top.keys[0] ?? '';
+		const cold = state.head === undefined;
 		if (state.head === undefined) {
 			state.head = first;
 			if (top.cursor) state.cursor = top.cursor;
@@ -93,6 +101,20 @@ export async function collect(
 		} else if (top.keys.includes(state.catchup.first)) state.catchup.first = first;
 		else newer = true; // Don't move the boundary past another, still unchecked gap.
 		await commit(top);
+		if (cold && bootstrap && source !== 'bookmarks') {
+			try {
+				await prepare(db, source, state, top.keys, bootstrap, signal);
+			} catch {
+				signal.throwIfAborted(); // Optional staging can fail, e.g. quota.
+			}
+		} else if (
+			bootstrap &&
+			source !== 'bookmarks' &&
+			!state.bulk &&
+			(await bulkPage(db, source, 0))
+		) {
+			await discard(db, source);
+		}
 	}
 
 	// Alternate lanes, giving spare pages to the one still running. A bad tail
@@ -101,14 +123,28 @@ export async function collect(
 	type Lane = keyof typeof seen;
 	const failed = new Set<Lane>();
 	async function advance(lane: Lane, cursor: string) {
-		seen[lane].add(cursor);
 		signal.throwIfAborted();
+		const bulk =
+			lane === 'history' && source !== 'bookmarks' && state.bulk
+				? await bulkPage(db, source, state.bulk)
+				: undefined;
+		if (!bulk) {
+			seen[lane].add(cursor);
+			// Missing local staging: resume the last real PDS cursor, not a guessed one.
+			if (lane === 'history' && state.bulk && source !== 'bookmarks') {
+				delete state.bulk;
+				await discard(db, source);
+			}
+		}
 		let page: Page;
 		try {
-			page = await read(cursor, lane === 'recent' ? state : { ...state, head: undefined });
+			page =
+				lane === 'recent'
+					? await read(cursor, state)
+					: await read(cursor, { ...state, head: undefined }, bulk);
 		} catch (error) {
 			signal.throwIfAborted();
-			if (top && expired(error)) {
+			if (top && expired(error) && !bulk) {
 				// Expired gap: rebuild from this probe. Expired history: read a
 				// full first page (the probe may have hydrated only the overlap).
 				if (lane === 'recent' && top.cursor) {
@@ -116,6 +152,7 @@ export async function collect(
 					await db.meta.put(state);
 				} else {
 					const restart = await read(undefined, { ...state, head: undefined });
+					delete state.bulk;
 					state.cursor = restart.cursor;
 					state.head = restart.keys[0] ?? '';
 					delete state.catchup;
@@ -135,9 +172,13 @@ export async function collect(
 			state.head = state.catchup!.first;
 			delete state.catchup;
 		} else if (lane === 'recent') state.catchup!.cursor = page.cursor!;
-		else if (page.cursor) state.cursor = page.cursor;
-		else delete state.cursor;
-		await commit(page, cursor);
+		else {
+			if (bulk && !bulk.last) state.bulk = state.bulk! + 1;
+			else delete state.bulk;
+			if (page.cursor) state.cursor = page.cursor;
+			else delete state.cursor;
+		}
+		await commit(page, cursor, bulk?.source);
 	}
 	// Reserve one step per resumed walk even with a very small page budget.
 	let remaining = Math.max(
@@ -170,6 +211,25 @@ async function hydrate(publicApi: Client, uris: Post['uri'][], signal: AbortSign
 		const requested = new Set(uris.slice(i, i + 25));
 		for (const post of result.posts)
 			if (usable(post) && requested.delete(post.uri)) posts.push(post);
+	}
+	return posts;
+}
+
+// Keep the same page and request budget. Only overlap two public batches
+// at a time; stop issuing work on the first failure and drain its sibling.
+async function hydrateBulk(api: Client, uris: Post['uri'][], signal: AbortSignal) {
+	const posts: Post[] = [];
+	for (let i = 0; i < uris.length; i += 50) {
+		signal.throwIfAborted();
+		const batch = uris.slice(i, i + 50);
+		const pair = await Promise.allSettled([
+			hydrate(api, batch.slice(0, 25), signal),
+			hydrate(api, batch.slice(25), signal)
+		]);
+		for (const result of pair) {
+			if (result.status === 'rejected') throw result.reason;
+			posts.push(...result.value);
+		}
 	}
 	return posts;
 }
@@ -276,13 +336,15 @@ export async function sync(
 ) {
 	const { signal, db, changed } = ctx;
 	if (source !== 'replies') {
-		return collect(ctx, source, async (cursor, state) => {
-			const page = await ok(
-				client.get('com.atproto.repo.listRecords', {
-					signal: deadline(signal),
-					params: { repo: did, collection: collections[source], limit: 100, cursor }
-				})
-			);
+		return collect(ctx, source, async (cursor, state, bulk) => {
+			const page = bulk
+				? { records: bulk.records, cursor: bulk.last ? undefined : cursor }
+				: await ok(
+						client.get('com.atproto.repo.listRecords', {
+							signal: deadline(signal),
+							params: { repo: did, collection: collections[source], limit: 100, cursor }
+						})
+					);
 			const keys = page.records.map((record) => record.uri);
 			const boundary = state?.head ? keys.indexOf(state.head as Post['uri']) : -1;
 			// Check every new activity and refresh a single overlapping batch, not
@@ -314,7 +376,9 @@ export async function sync(
 			const uris = [
 				...new Set([...subjects, ...(cursor || ctx.continuation ? [] : [...pending].slice(0, 25))])
 			];
-			const posts = await hydrate(publicApi, uris, signal);
+			const posts = bulk
+				? await hydrateBulk(publicApi, uris, signal)
+				: await hydrate(publicApi, uris, signal);
 			for (const uri of uris) {
 				pending.delete(uri);
 				pending.add(uri);
