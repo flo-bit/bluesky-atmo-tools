@@ -1,0 +1,10 @@
+allowBuilds:
+  esbuild: true
+  workerd: true
+  sharp: true
+  '@atcute/time-ms': true
+minimumReleaseAgeExclude:
+  - '@atmo-dev/kit@0.46.1'
+  - '@svelte-atproto/oauth@0.10.0'
+patchedDependencies:
+  '@atmo-dev/kit@0.46.1': patches/@atmo-dev__kit@0.46.1.patch

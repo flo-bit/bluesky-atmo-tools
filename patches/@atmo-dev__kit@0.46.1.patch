@@ -1,0 +1,138 @@
+diff --git a/dist/components/PostVideo.svelte b/dist/components/PostVideo.svelte
+index ee005935795b456ef7f8f2fdae67bc205c873b3e..37f4da117ccd4a08caf1f344164f021dcce425d3 100644
+--- a/dist/components/PostVideo.svelte
++++ b/dist/components/PostVideo.svelte
+@@ -1,7 +1,7 @@
+ <script lang="ts">
+ 	import { safeHttpUrl as safeWebUrl } from '../urls.js';
+ 	import Icon from './Icon.svelte';
+-	import { ArrowUpRight } from '@sketchyicons/svelte';
++	import { ArrowUpRight, Play } from '@sketchyicons/svelte';
+ 	let {
+ 		playlist,
+ 		poster,
+@@ -20,39 +20,42 @@
+ 		gif?: boolean;
+ 	} = $props();
+ 	let video = $state<HTMLVideoElement | null>(null);
++	let requested = $state<string>();
++	let active = $derived(requested === playlist);
+ 	// Writable derived state resets a playback failure when the source changes.
+ 	let failed = $derived(!safeWebUrl(playlist));
+ 	$effect(() => {
+ 		const source = safeWebUrl(playlist),
+ 			media = video;
+-		if (!source || !media || failed) return;
++		if (!source || !media || failed || !active) return;
++		// If autoplay is denied after the dynamic import, native controls remain available.
++		const play = () => void media.play().catch(() => {});
+ 		let cancelled = false;
+ 		let destroy: (() => void) | undefined;
+-		if (media.canPlayType('application/vnd.apple.mpegurl')) media.src = source;
++		// Chromium can advertise native HLS but fail on Bluesky's first segment.
++		function nativePlayback() {
++			if (cancelled) return;
++			if (media?.canPlayType('application/vnd.apple.mpegurl') && source) {
++				media.src = source;
++				play();
++			} else failed = true;
++		}
++		if (!window.MediaSource) nativePlayback();
+ 		else
+ 			void import('hls.js')
+ 				.then(({ default: Hls }) => {
+ 					if (cancelled) return;
+-					if (!Hls.isSupported()) {
+-						failed = true;
+-						return;
+-					}
+-					const hls = new Hls({ autoStartLoad: false });
++					if (!Hls.isSupported()) return nativePlayback();
++					const hls = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 15 });
+ 					hls.loadSource(source);
+ 					hls.attachMedia(media);
+-					const play = () => hls.startLoad();
+-					media.addEventListener('play', play);
++					play();
+ 					hls.on(Hls.Events.ERROR, (_event, data) => {
+ 						if (data.fatal && !cancelled) failed = true;
+ 					});
+-					destroy = () => {
+-						media.removeEventListener('play', play);
+-						hls.destroy();
+-					};
++					destroy = () => hls.destroy();
+ 				})
+-				.catch(() => {
+-					if (!cancelled) failed = true;
+-				});
++				.catch(nativePlayback);
+ 		return () => {
+ 			cancelled = true;
+ 			destroy?.();
+@@ -64,25 +67,44 @@
+ </script>
+ 
+ {#if !failed}
+-	<!-- Bluesky's video view supplies alt text, but no caption track. -->
+-	<video
+-		bind:this={video}
+-		poster={safeWebUrl(poster)}
+-		aria-label={label || 'Bluesky video'}
+-		controls
+-		playsinline
+-		preload="none"
+-		loop={gif}
+-		muted={gif}
+-		style:aspect-ratio={aspectRatio ? Math.min(3, Math.max(0.6, aspectRatio)) : undefined}
+-		class="max-h-96 w-full rounded-ui bg-black"
+-		onerror={() => (failed = true)}
+-	></video>
++	<div style="position: relative">
++		<!-- Bluesky's video view supplies alt text, but no caption track. -->
++		<video
++			bind:this={video}
++			poster={safeWebUrl(poster)}
++			aria-label={label || 'Bluesky video'}
++			controls={active}
++			playsinline
++			preload="none"
++			loop={gif}
++			muted={gif}
++			style:aspect-ratio={aspectRatio ? Math.min(3, Math.max(0.6, aspectRatio)) : undefined}
++			class="max-h-96 w-full rounded-ui bg-black"
++			onerror={() => (failed = true)}
++		></video>
++		{#if !active}
++			<button
++				type="button"
++				aria-label={label ? `Play video: ${label}` : 'Play video'}
++				style="position:absolute;inset:0;display:grid;place-items:center;cursor:pointer;background:transparent"
++				onclick={() => {
++					requested = playlist;
++					video?.focus({ preventScroll: true });
++				}}
++			>
++				<span style="border-radius:50%;padding:12px;background:#000a;color:white">
++					<Icon img={Play} size={26} />
++				</span>
++			</button>
++		{/if}
++	</div>
++{:else}
++	<a
++		href={safeWebUrl(href)}
++		target="_blank"
++		rel="noopener noreferrer"
++		class="mt-1 inline-flex items-center gap-1 text-xs text-accent-700 hover:underline dark:text-accent-300"
++	>
++		Open video <Icon img={ArrowUpRight} size={14} />
++	</a>
+ {/if}
+-<a
+-	href={safeWebUrl(href)}
+-	target="_blank"
+-	rel="noopener noreferrer"
+-	class="mt-1 inline-flex items-center gap-1 text-xs text-accent-700 hover:underline dark:text-accent-300"
+-	>Watch on Bluesky <Icon img={ArrowUpRight} size={14} /></a
+->

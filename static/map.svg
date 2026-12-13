@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 280">
+ <defs><pattern id="blocks" width="116" height="88" patternUnits="userSpaceOnUse" patternTransform="rotate(-20)"><rect width="116" height="88" fill="#fafafa"/><path fill="#dbeafe" d="M4 4h29v80H4zM41 4h71v30H41zM41 43h38v41H41zM88 43h24v41H88z"/></pattern></defs>
+ <path fill="url(#blocks)" d="M0 0h720v280H0z"/>
+ <path fill="none" stroke="#60a5fa" stroke-width="33" d="M-30 20Q130 300 316 147T745 245"/>
+ <path fill="none" stroke="#fff" stroke-width="14" d="m155 100 48 137M392 102 421 22M567 100l-27 79"/>
+ <g fill="#1d4ed8" stroke="#fff" stroke-width="4"><circle cx="111" cy="61" r="11"/><circle cx="212" cy="132" r="11"/><circle cx="306" cy="217" r="11"/><circle cx="451" cy="141" r="11"/><circle cx="597" cy="57" r="11"/></g></svg>

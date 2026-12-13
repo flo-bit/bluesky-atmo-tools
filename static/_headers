@@ -1,0 +1,10 @@
+/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+/oauth-client-metadata.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
