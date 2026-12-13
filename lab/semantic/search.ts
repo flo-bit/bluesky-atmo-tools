@@ -87,11 +87,11 @@ export async function build(docs: Doc[], embed: Embed, progress?: (n: number) =>
 	}
 	return index;
 }
-export function engine(input: Doc[]) {
+export function engine(input: Doc[], account = viewer, compareOnly = false) {
 	const docs = [...new Map(input.map((d) => [d.entry.uri, d])).values()].sort(order);
 	const authors = new Map(docs.map((d) => [d.entry.author, d.entry.handle]));
-	const lexical = bm25(docs);
-	const available: Mode[] = ['Strict', 'BM25'];
+	const lexical = compareOnly ? undefined : bm25(docs);
+	const available: Mode[] = compareOnly ? ['Strict'] : ['Strict', 'BM25'];
 	let potion: Embed, mini: Embed, fast: Index, full: Index;
 	async function enable(
 		mode: 'Potion' | 'Rerank' | 'MiniLM',
@@ -101,7 +101,8 @@ export function engine(input: Doc[]) {
 		if (mode === 'Potion') {
 			potion = embed;
 			fast = await build(docs, potion, progress);
-			available.push('Potion', 'Hybrid');
+			available.push('Potion');
+			if (!compareOnly) available.push('Hybrid');
 		}
 		if (mode === 'Rerank') {
 			mini = embed;
@@ -115,18 +116,23 @@ export function engine(input: Doc[]) {
 	async function run(mode: Mode, query: string, similar?: number, warm?: Index) {
 		const start = performance.now();
 		const { hard, text } = constraints(query);
-		const accepts = predicate(mode === 'Strict' ? query : hard, viewer, authors);
+		const source =
+			!compareOnly || similar === undefined ? undefined : docs.find((d) => d.id === similar);
+		const accepts = predicate(mode === 'Strict' && !source ? query : hard, account, authors);
 		const eligible = docs.filter((d) => d.id !== similar && accepts(d.entry));
 		let ranked = eligible,
 			candidates: Doc[] = [],
 			coldMs = 0;
 		let cache = warm;
-		if (mode !== 'Strict' && text) {
-			if (mode === 'BM25') ranked = lexical(eligible, text);
+		if (source && compareOnly) {
+			// Use the original vector, never reinterpret post text as operators.
+			ranked = mode === 'Potion' ? nearest(eligible, fast, fast.get(source.id)!) : [];
+		} else if (mode !== 'Strict' && text) {
+			if (mode === 'BM25') ranked = lexical!(eligible, text);
 			else if (mode === 'MiniLM') ranked = nearest(eligible, full, await mini(text));
 			else {
 				ranked = nearest(eligible, fast, await potion(text));
-				if (mode !== 'Potion') ranked = fuse(lexical(eligible, text), ranked);
+				if (mode !== 'Potion') ranked = fuse(lexical!(eligible, text), ranked);
 				if (mode === 'Rerank') {
 					candidates = ranked.slice(0, pool);
 					const q = await mini(text);

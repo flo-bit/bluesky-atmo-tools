@@ -2,7 +2,16 @@
 
 **Keep strict search as the default.** Try a separate, opt-in “similar wording” action next, not automatic fusion on every keystroke. Potion found seven of eight zero-overlap memories in five results. Equal-weight fusion found the same seven but usually pushed them lower. MiniLM improved their order, at the cost of indexing everything or embedding a candidate pool per query. None of these results establishes real archive quality.
 
-## Run
+## Separate public snapshot experiment
+
+For an explicitly authorized, read-only public account trial only. This is separate from the synthetic server below. No sign-in, bookmarks, incoming reply crawl, follow graph, existing browser data or transformer indexing. The snapshot is sensitive even though its source records are public.
+
+1. From the project root, `D=$(mktemp -d /tmp/local-search.XXXXXXXX)`. Create a private `$D/config.json` with `did` and `pds` strings from the verified public DID document. `pds` must be the HTTPS origin without a trailing slash. Never put the config, snapshot, queries or results in the repo.
+2. `pnpm lab:public import "$D"` once. The existing checked repository reader uses the PDS head and attempts one Hubble STAR-lite or PDS CAR body. Public AppView `getPosts` sees requested subject URIs, 25 per sequential batch. At most 12,500 distinct post subjects, 175 ms between batches plus request time, up to three attempts with backoff. After transient failure rerun in the same directory to reuse completed pages. Never change accounts or refresh in place. The command prints only aggregate coverage. Moderation covers (including signed-out warnings), missing, malformed, oversized and textless views are excluded. This does not apply personalized moderation settings. A snapshot can become stale, including after deletion.
+3. `pnpm lab:public serve "$D"`, then open <http://127.0.0.1:58440/>. Paste the temporary code from `$D/key.txt`. The code rotates on server restart. Strict works immediately. **Load Potion** explicitly downloads the pinned files or reads the model cache, then embeds post bodies locally (fallback to indexed media or quote description). **Compare** shows the first ten of each list. Select a result to compare its vector with other posts under the last search's hard constraints. Excludes itself. Use `in:posts is:reply` for outgoing replies. Blank or filter-only queries list newest posts. No query or result history is saved.
+4. **Lock** drops the worker, results and vectors. **Clear model files** also deletes the local model cache. Stop the foreground server with Ctrl+C, close the tab, then remove the specific temporary directory and all its contents. Files are not encrypted. The server binds to loopback only, serves a fixed in-memory asset map and requires a same-origin POST with the local code for the no-store snapshot. No CORS, filesystem browser or remote proxy. Use a trusted browser without extensions that read page content.
+
+## Run the synthetic lab
 
 From the app root with Node 24 and pnpm 12.28.0:
 
@@ -18,7 +27,7 @@ Open <http://127.0.0.1:58436/lab/semantic/>. This is a separate loopback Vite se
 3. Load MiniLM to rerank up to 12 hybrid candidates without building a full transformer index.
 4. Index all with MiniLM for a sixth, independent baseline. Then benchmark again.
 
-Stop resets the worker. Hiding the tab during a run cancels it. Clear models also deletes the lab Cache Storage bucket. No model files are committed. Only six pinned public assets are cached, with SHA-256 checks on both weight files. Loading contacts Hugging Face and its delivery network, disclosing network address, request origin and model choice. Fetch omits credentials and referrers. ONNX Runtime and its WASM binary are served locally. No inference service, account access, sync, recents, query parameters, analytics or persistent vectors. The worker only indexes the synthetic corpus. A separate dev origin deliberately cannot see the signed-in archive; accessing that safely would require session change, moderation, membership, provider and deletion handling. Don't point this lab at a real archive.
+Stop resets the worker. Hiding the tab during a run cancels it. Clear models also deletes the lab Cache Storage bucket. No model files are committed. Only six pinned public assets are cached, with SHA-256 checks on both weight files. Loading contacts Hugging Face and its delivery network, disclosing network address, request origin and model choice. Fetch omits credentials and referrers. ONNX Runtime and its WASM binary are served locally. No inference service, account access, sync, recents, query parameters, analytics or persistent vectors. This synthetic worker only indexes the fictional corpus. A separate dev origin deliberately cannot see the signed-in archive; accessing that safely would require session change, moderation, membership, provider and deletion handling. Don't point this lab at a real archive.
 
 ### Reproduce with disposable Chromium profiles
 

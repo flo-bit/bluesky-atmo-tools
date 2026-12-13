@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en" translate="no">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="referrer" content="no-referrer" />
+		<title>Public history search</title>
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<main>
+			<h1>Public history</h1>
+			<p id="intro">Posts, likes and reposts from one local snapshot. No bookmarks.</p>
+			<div id="unlock">
+				<div class="bar">
+					<input
+						type="text"
+						spellcheck="false"
+						autocorrect="off"
+						id="code"
+						aria-label="Local code"
+						autocomplete="off"
+						placeholder="Paste local code"
+						maxlength="48"
+					/><button id="open">Unlock</button>
+				</div>
+			</div>
+			<div id="lab" hidden>
+				<div class="bar">
+					<input
+						type="search"
+						id="query"
+						aria-label="Search public history"
+						autocomplete="off"
+						autocorrect="off"
+						spellcheck="false"
+						maxlength="300"
+						placeholder="Words or a memory"
+					/><button id="search">Search</button>
+				</div>
+				<small
+					>Try in:posts, in:likes, in:reposts, is:reply, from:me, quoted phrases or
+					-exclusions.</small
+				>
+				<div class="bar">
+					<button id="potion">Load Potion · 31 MB</button><button id="lock">Lock</button>
+				</div>
+				<small id="cost">Optional model from Hugging Face. Searches stay in this tab.</small>
+			</div>
+			<div class="bar">
+				<p role="status" id="status"></p>
+				<button id="cancel" hidden>Stop and lock</button>
+			</div>
+			<section id="output" class="grid"></section>
+			<button id="clear">Clear model files</button>
+		</main>
+		<script type="module" src="./public.ts"></script>
+	</body>
+</html>

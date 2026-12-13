@@ -25,7 +25,7 @@ pnpm exec wrangler dev --local --ip 127.0.0.1 --port 8796
 
 Set `SHOTS` to an absolute directory for Playwright screenshots. `pnpm art` regenerates the SVG, PNG icons and share preview from the Sketchy Icons magnifier and local Figtree font. The build in `build/` uses **production** OAuth metadata: check public pages and headers locally, but use Vite dev for loopback sign-in. The large HLS player chunk is loaded on demand, not on sign-in.
 
-The [semantic search lab](lab/semantic/README.md) runs separately with `pnpm lab` on port 58436. It uses only fictional posts, with optional local models, and is not included in the production site.
+The [semantic search lab](lab/semantic/README.md) runs separately with `pnpm lab` on port 58436. That demo uses only fictional posts, with optional local models. The same guide covers a separate, code-protected public snapshot trial. Neither is included in the production site.
 
 ## Search
 

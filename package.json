@@ -10,6 +10,7 @@
 	"scripts": {
 		"dev": "vite dev",
 		"lab": "vite dev --config lab/semantic/vite.config.ts",
+		"lab:public": "node lab/semantic/local.ts",
 		"art": "node scripts/art.mjs",
 		"build": "vite build",
 		"preview": "vite preview",
