@@ -1,6 +1,6 @@
 {
 	"extends": "$app/tsconfig",
-	"include": ["src", "tests", "*"],
+	"include": ["src", "tests", "lab/semantic", "*"],
 	"compilerOptions": {
 		"allowJs": true,
 		"checkJs": true,

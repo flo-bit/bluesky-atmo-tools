@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="referrer" content="no-referrer" />
+		<title>Search lab</title>
+		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="./style.css" />
+	</head>
+	<body>
+		<main>
+			<h1>Search lab</h1>
+			<p id="intro"></p>
+			<div class="bar">
+				<input
+					type="search"
+					id="query"
+					aria-label="Search synthetic posts"
+					maxlength="300"
+					autocomplete="off"
+					autocorrect="off"
+					spellcheck="false"
+					value="bicycle theft"
+				/><button id="search">Compare</button>
+			</div>
+			<div class="bar">
+				<select id="examples" aria-label="Example memories"></select
+				><button id="bench">Benchmark</button><button id="scale">10k speed test</button>
+			</div>
+			<details open>
+				<summary id="ready">Strict and BM25 ready</summary>
+				<p>
+					Load Potion for hybrid search, then MiniLM to rerank. Only model files come from Hugging
+					Face.
+				</p>
+				<div class="bar">
+					<button id="potion">Load Potion · 31 MB</button
+					><button id="mini" disabled>Load MiniLM · 24 MB</button
+					><button id="full" disabled>Index all with MiniLM</button
+					><button id="clear">Clear models</button>
+				</div>
+				<small id="cost"></small>
+			</details>
+			<div class="bar">
+				<p role="status" id="status"></p>
+				<button id="cancel" hidden>Stop and reset</button>
+			</div>
+			<section id="output"></section>
+		</main>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

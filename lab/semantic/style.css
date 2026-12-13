@@ -1,0 +1,172 @@
+:root {
+	color-scheme: light dark;
+	font:
+		16px/1.45 system-ui,
+		sans-serif;
+	--bg: light-dark(#fff, #18181b);
+	--ink: light-dark(#18181b, #fafafa);
+	--line: light-dark(#d4d4d8, #3f3f46);
+	--sub: light-dark(#52525b, #a1a1aa);
+	--accent: light-dark(#4338ca, #a5b4fc);
+	background: var(--bg);
+	color: var(--ink);
+}
+body {
+	margin: 0;
+}
+main {
+	padding: clamp(16px, 4vw, 48px);
+}
+h1,
+h2,
+p {
+	margin: 0 0 0.45rem;
+}
+h1 {
+	font-size: 1.55rem;
+}
+h2 {
+	font-size: 1.1rem;
+}
+p,
+small,
+li::marker {
+	color: var(--sub);
+}
+small {
+	display: block;
+	white-space: pre-line;
+	font-size: 0.82rem;
+}
+button,
+select,
+input {
+	font: inherit;
+	color: inherit;
+	min-height: 44px;
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 8px 12px;
+	min-width: 0;
+}
+button,
+summary,
+select {
+	cursor: pointer;
+}
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+button:hover:enabled,
+summary:hover {
+	color: var(--accent);
+	border-color: var(--accent);
+}
+input {
+	flex: 1;
+}
+select {
+	max-width: 100%;
+}
+#search,
+#search:hover {
+	background: #4338ca;
+	color: white;
+	border-color: #4338ca;
+}
+.bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 0.8rem 0;
+}
+details {
+	border-block-start: 1px solid var(--line);
+	padding: 0.75rem 0;
+}
+summary {
+	font-weight: 600;
+	min-height: 32px;
+}
+#status {
+	margin: 0;
+	overflow-wrap: anywhere;
+	color: var(--ink);
+}
+.grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+	gap: 2rem;
+	margin-top: 1rem;
+}
+ol {
+	padding-left: 1.6rem;
+	margin: 0.75rem 0;
+}
+li {
+	padding: 0.5rem 0.3rem;
+	border-top: 1px solid var(--line);
+}
+li button {
+	border: 0;
+	text-align: left;
+	padding: 0;
+	min-height: 36px;
+}
+li.target,
+li.target button {
+	color: var(--accent);
+	font-weight: 600;
+}
+.scroll {
+	overflow: auto;
+}
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-variant-numeric: tabular-nums;
+	margin-bottom: 1rem;
+}
+td,
+th {
+	text-align: right;
+	border-bottom: 1px solid var(--line);
+	white-space: nowrap;
+	padding: 0.55rem 0.3rem;
+}
+td:first-child,
+th:first-child {
+	text-align: left;
+}
+details small {
+	margin-bottom: 1rem;
+}
+@media (max-width: 600px) {
+	select {
+		width: 100%;
+	}
+	table {
+		font-size: 0.8rem;
+	}
+	td,
+	th {
+		padding: 0.5rem 0.18rem;
+	}
+	.grid {
+		display: flex;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		gap: 1rem;
+	}
+	article {
+		flex: 0 0 89%;
+		scroll-snap-align: start;
+	}
+	article ol {
+		max-height: 58vh;
+		overflow: auto;
+	}
+}
