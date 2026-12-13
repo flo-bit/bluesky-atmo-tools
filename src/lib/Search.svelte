@@ -93,6 +93,48 @@
 	let handle = $state('');
 	let busy = $state(false);
 	let limit = $state(25);
+	const modelKey = untrack(() => (demo ? 'demo-semantic-search' : 'semantic-search'));
+	// undefined is exact search. An empty seed uses the query, otherwise only
+	// the URI crosses the worker channel. Never replace the draft or its URL.
+	let seed = $state<string>();
+	let previousLimit = 25;
+	let previousScroll = 0;
+	let restoreScroll = $state<number>();
+	let back = $state<HTMLButtonElement>();
+	function similar(uri = '') {
+		if (seed === undefined) {
+			previousLimit = limit;
+			previousScroll = window.scrollY;
+		}
+		seed = uri;
+		limit = 25;
+		window.scrollTo(0, 0);
+	}
+	function exact() {
+		if (seed === undefined) return;
+		seed = undefined;
+		limit = previousLimit;
+		restoreScroll = previousScroll;
+	}
+	function resetMode() {
+		seed = undefined;
+		restoreScroll = undefined;
+	}
+	function enable(value: boolean) {
+		if (!value) exact();
+		library.setModel(value, value);
+		try {
+			localStorage.setItem(modelKey, value ? 'on' : 'off');
+		} catch {
+			/* Tab only. */
+		}
+	}
+	function preferenceChanged(event: StorageEvent) {
+		if (event.storageArea !== localStorage || (event.key !== modelKey && event.key !== null))
+			return;
+		if (event.newValue !== 'on') exact();
+		library.setModel(event.newValue === 'on');
+	}
 	const result = $derived(
 		(needsFollowing && !following) || library.result?.privateView !== privateView
 			? undefined
@@ -150,6 +192,7 @@
 			void goto(resolve(target), { shallow: true, replace });
 	});
 	function change(value: string, commit = false, undoOrRedo = false) {
+		resetMode();
 		const hadFollowing = needsFollowing;
 		const wasPrivate = privateView || sensitive || undoOrRedo;
 		const next = scope(parse(value).filters);
@@ -183,6 +226,7 @@
 		if (needsFollowing) void loadFollowing();
 	}
 	function restore() {
+		resetMode();
 		push = false;
 		const state = readLink(location.hash, location.search);
 		order = orders.find((o) => o === state.sort) ?? 'Newest';
@@ -231,6 +275,7 @@
 	}
 	const incomplete = $derived(phase !== 'done' || missingAccess || !online || result?.incomplete);
 	function preference(v: boolean) {
+		resetMode();
 		const clear = !v && privateView;
 		include = v;
 		if (clear) change('');
@@ -242,6 +287,7 @@
 		if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
 		if (e.key === 'Escape') {
 			if (settings) settings = false;
+			else if (seed !== undefined) exact();
 			else if (document.activeElement === input) change('');
 			return;
 		}
@@ -255,6 +301,11 @@
 		}
 	}
 	onMount(() => {
+		try {
+			if (localStorage.getItem(modelKey) === 'on') library.setModel(true);
+		} catch {
+			/* Default off. */
+		}
 		if (!demo && session.authorizationError) {
 			accountError = 'Access wasn’t fully granted. Your saved history is still here.';
 			settings = true;
@@ -279,15 +330,28 @@
 	});
 	$effect(() => {
 		if (!needsFollowing || following)
-			library.search(effective.trim(), order, limit, needsFollowing ? following : undefined);
+			library.search(effective.trim(), order, limit, needsFollowing ? following : undefined, seed);
 	});
 	$effect(() => {
-		if (result) return highlight(content, parsed.words);
+		if (result && seed === undefined) return highlight(content, parsed.words);
+	});
+	$effect(() => {
+		if (library.model === 'error') exact();
+	});
+	$effect(() => {
+		back?.focus({ preventScroll: true });
+	});
+	$effect(() => {
+		if (result && restoreScroll !== undefined && seed === undefined) {
+			window.scrollTo(0, restoreScroll);
+			restoreScroll = undefined;
+		}
 	});
 </script>
 
 <svelte:document onvisibilitychange={() => (visible = !document.hidden)} />
 <svelte:window
+	onstorage={preferenceChanged}
 	onkeydown={keys}
 	onpopstate={restore}
 	ononline={() => (online = true)}
@@ -311,6 +375,29 @@
 	{#if settings}<section class="account">
 			<b>{demo ? 'Demo · @june.example.com' : handle || session.did}</b>
 			<ClientSetting bind:client={socialClient} />
+			<div>
+				<label class="flex items-center gap-2 font-semibold">
+					<input
+						type="checkbox"
+						aria-describedby="semantic-info"
+						checked={library.model !== 'off'}
+						onchange={(e) => enable(e.currentTarget.checked)}
+					/> Semantic search
+				</label>
+				<p id="semantic-info" role="status">
+					Find posts by meaning. Runs on your device.
+					{#if library.model === 'loading'}Loading model…{:else if library.model === 'ready'}Ready.{:else if library.model === 'error'}Couldn’t
+						load the model. Check your connection and storage.{:else}31 MB download from Hugging
+						Face.{/if}
+				</p>
+				{#if library.model === 'error'}<Button
+						size="sm"
+						variant="secondary"
+						onclick={() => enable(true)}
+					>
+						Retry download
+					</Button>{/if}
+			</div>
 			<p>Signing out keeps your history on this device. Clear site data to remove it.</p>
 			{#if !demo && connected.length < providers.length}
 				<p>Sync bookmarks from Bluesky, Eurosky and Blacksky (read-only).</p>
@@ -357,7 +444,9 @@
 	<div class="summary">
 		<span role="status">
 			{#if phase !== 'storage' && !(needsFollowing && !following)}
-				{#if !result}Searching…{:else if !result.total && incomplete}No local matches{:else if result.total}{result.total.toLocaleString()}
+				{#if seed !== undefined}{seed ? 'Similar posts' : 'Semantic matches'}{#if !result}…{:else}
+						· {result.total.toLocaleString()}{/if}
+				{:else if !result}Searching…{:else if !result.total && incomplete}No local matches{:else if result.total}{result.total.toLocaleString()}
 					{result.total === 1 ? 'post' : 'posts'}{/if}
 			{/if}
 			{#if online && result?.total && q.trim() && phase === 'partial'}
@@ -370,9 +459,13 @@
 					…
 				</span>{/if}
 		</span>
-		<select aria-label="Sort posts" bind:value={order}>
-			{#each orders as o (o)}<option>{o}</option>{/each}
-		</select>
+		{#if seed !== undefined}
+			<button class="ml-auto font-semibold min-h-11" bind:this={back} onclick={exact}>
+				Back to exact search
+			</button>
+		{:else}<select aria-label="Sort posts" bind:value={order}>
+				{#each orders as o (o)}<option>{o}</option>{/each}
+			</select>{/if}
 	</div>
 	{#if phase === 'storage'}<div role="alert" class="notice">
 			Can’t read local data. Check storage access. <button onclick={() => reopen++}>Retry</button>
@@ -398,20 +491,33 @@
 					<Result
 						{post}
 						{socialClient}
+						similar={library.model === 'ready' && result.eligible?.includes(post.uri)
+							? () => similar(post.uri)
+							: undefined}
 						signedIn={demo || !!session.did}
 						refine={byAuthor}
 					/>{#snippet failed()}<p>Preview unavailable.</p>{/snippet}
 				</svelte:boundary>
 			{:else}
-				{#if !incomplete}<div class="empty">
-						{#if q}<b>
+				{@const offer =
+					seed === undefined &&
+					result.canTry &&
+					library.model === 'ready' &&
+					!library.opening &&
+					!library.updating &&
+					!library.storage}
+				{#if !incomplete || offer}<div class="empty">
+						{#if seed !== undefined}<b>No similar posts</b>{:else if !incomplete && q}<b>
 								No matches in {selection.selected.length === 1
 									? labels[selection.selected[0]].toLowerCase()
 									: 'your history'}
-							</b>{:else}<b>
+							</b>{:else if !incomplete}<b>
 								No posts
 								{online ? 'yet' : 'saved here'}
 							</b>{/if}
+						{#if offer}<Button variant="secondary" onclick={() => similar()}>
+								Try semantic search
+							</Button>{/if}
 					</div>{/if}
 			{/each}
 			{#if result.total > limit}<Button

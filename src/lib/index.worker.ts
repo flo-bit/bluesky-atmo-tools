@@ -3,22 +3,37 @@ import { Archive, usable, type Post, type SearchPost, type StoredPost } from './
 import { Collection, type Group } from './collection';
 import { publicSources, scope } from './scope';
 import { indexPost, parse, type Entry, type Order } from './query';
+import { cover } from './moderation';
+import { Similarity, terms, type Encode } from './similarity';
 
 type View = 'public' | 'all';
 export type Open = { did: string; source: View; archive: string; port: MessagePort };
 export type Request =
+	| { type: 'model'; enabled: boolean; download: boolean; id: number }
 	| { type: 'suggest'; id: number; q: string | null; field: Group; context?: string }
 	| { type: 'following'; dids: string[] }
-	| { type: 'search'; id: number; q: string; order: Order; limit: number; displayedId?: number };
+	| {
+			type: 'search';
+			id: number;
+			q: string;
+			order: Order;
+			limit: number;
+			displayedId?: number;
+			seed?: string;
+	  };
 export type Response =
+	| { type: 'model'; id: number; ready: boolean }
 	| { type: 'suggestions'; id: number; handles: string[] }
 	| { type: 'ready' }
 	| { type: 'indexed'; stamp: number }
+	| { type: 'invalidated'; id: number }
 	| { type: 'error' }
 	| {
 			type: 'results';
 			id: number;
 			posts: SearchPost[];
+			canTry?: boolean;
+			eligible?: string[];
 			stamp: number;
 			privateView: boolean;
 			incomplete: boolean;
@@ -35,6 +50,8 @@ let version = 0;
 const pool = new Map<string, Entry>();
 const capacity = 100_000;
 const recent = new Map<View, Collection>();
+// Only the public weights survive a port change. No account data in this promise.
+let model: { controller: AbortController; ready: Promise<Encode> } | undefined;
 
 onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 	previous?.();
@@ -47,6 +64,9 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 	const db = new Archive(archive);
 	let collection = new Collection(did);
 	let stopped = false;
+	let similarity: Similarity | undefined;
+	let modelId = 0;
+	let ranked: { candidates: Entry[]; seed: string; q: string; hits: Entry[] } | undefined;
 	let unsubscribe: (() => void) | undefined;
 	let query: Extract<Request, { type: 'search' }> | undefined;
 	let timer: ReturnType<typeof setTimeout>;
@@ -83,15 +103,68 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 		if (pool.size >= capacity && !pool.has(entry.uri)) pool.clear();
 		pool.set(entry.uri, entry);
 	}
+	function setModel({ enabled, download, id }: Extract<Request, { type: 'model' }>) {
+		modelId = id;
+		similarity = ranked = undefined;
+		if (!enabled) {
+			model?.controller.abort();
+			model = undefined;
+			return;
+		}
+		if (!model) {
+			const controller = new AbortController();
+			const ready = import('./potion').then((m) =>
+				m.loadPotion(download, AbortSignal.any([controller.signal, AbortSignal.timeout(120000)]))
+			);
+			model = { controller, ready };
+		}
+		void model.ready
+			.then((encode) => {
+				if (stopped || id !== modelId) return;
+				similarity = new Similarity(encode);
+				send({ type: 'model', id, ready: true });
+				schedule();
+			})
+			.catch(() => {
+				if (stopped || id !== modelId) return;
+				model = undefined;
+				send({ type: 'model', id, ready: false });
+			});
+	}
 	async function run() {
 		if (!query || stopped) return;
-		const { id, q, order, limit } = query;
+		const { id, q, order, limit, seed } = query;
 		const current = ++runId;
-		const hits = collection.find(q, order, following);
+		const stamp = version;
+		const engine = similarity;
+		const semantic = seed !== undefined;
+		const candidates = collection.find(
+			semantic ? terms(q).constraints : q,
+			semantic ? 'Newest' : order,
+			following
+		);
+		let hits = candidates;
+		if (!semantic) ranked = undefined;
+		else {
+			if (!engine) return;
+			if (ranked?.candidates === candidates && ranked.seed === seed && ranked.q === q)
+				hits = ranked.hits;
+			else {
+				const cancelled = () =>
+					stopped ||
+					current !== runId ||
+					id !== query?.id ||
+					engine !== similarity ||
+					stamp !== version;
+				const sorted = await engine.rank(candidates, seed, q, cancelled);
+				if (!sorted || cancelled()) return;
+				hits = sorted;
+				ranked = { candidates, seed, q, hits };
+			}
+		}
 		const parsed = parse(q);
 		const selection = scope(parsed.filters);
 		const count = collection.count;
-		const stamp = version;
 		const offset =
 			lastPage?.hits === hits &&
 			lastPage.id === query.displayedId &&
@@ -104,6 +177,9 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 			source,
 			window.map((hit) => hit.uri)
 		);
+		// A commit can race both the scan and hydration. A newer revision will
+		// schedule another run; never pair an old score with a new snapshot.
+		if (semantic && ((await db.revision())?.stamp ?? 0) !== stamp) return;
 		for (const [i, post] of posts.entries()) {
 			const hit = window[i];
 			if (post.uri !== hit.uri) return;
@@ -122,13 +198,20 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 			)
 				post.interaction = selection.interaction(hit);
 		}
-		if (stopped || current !== runId || id !== query.id) return;
+		if (stopped || current !== runId || id !== query.id || (semantic && engine !== similarity))
+			return;
+		if (semantic && (posts.length !== window.length || posts.some((post) => cover(post, true))))
+			return;
 		delivered = id;
 		lastPage = { hits, limit, q, id };
 		send({
 			type: 'results',
 			id,
 			posts,
+			canTry: !!engine && !semantic && !hits.length && !!engine.vector(terms(q).text),
+			eligible: engine
+				? window.filter((hit) => engine.vector(hit.body)).map((hit) => hit.uri)
+				: undefined,
 			stamp,
 			privateView: source === 'all',
 			incomplete: skipped.size > 0 && [...skipped.values()].some(selection.accepts),
@@ -143,7 +226,9 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 	}
 	port.onmessage = ({ data }: MessageEvent<Request>) => {
 		if (stopped) return;
-		if (data.type === 'following') {
+		if (data.type === 'model') {
+			setModel(data);
+		} else if (data.type === 'following') {
 			following = new Set(data.dids);
 		} else if (data.type === 'suggest') {
 			suggestion = data;
@@ -186,11 +271,17 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 					: undefined;
 			let entry: Entry | undefined;
 			try {
-				if (usable(row)) entry = cached ? { ...cached, origins: origin } : indexPost(row, origin);
+				if (usable(row)) {
+					entry = cached ? { ...cached, origins: origin } : indexPost(row, origin);
+					const text = (row.record as { text?: unknown })?.text;
+					if (!cached && typeof text === 'string' && !cover(row, true)) entry.body = text;
+				}
 			} catch {
 				// Isolate malformed nested data in legacy snapshots as well.
 			}
 			if (!entry) {
+				const stale = collection.rows.get(row.uri);
+				if (stale) delete stale.body;
 				skipped.set(row.uri, { sources: memberships, origins: origin });
 				changed = true;
 				continue;
@@ -322,12 +413,16 @@ onmessage = ({ data: { did, source, archive, port } }: MessageEvent<Open>) => {
 							.toArray();
 						if (stopped) return;
 						for (const key of recent.keys()) if (key !== source) recent.delete(key);
+						if (query?.seed !== undefined && changes.some((row) => collection.rows.has(row.uri))) {
+							send({ type: 'invalidated', id: query.id });
+							ranked = lastPage = undefined;
+						}
 						const changed = await insert(changes, true);
 						if (stopped) return;
 						version = revision.stamp;
 						for (const [key, index] of recent)
 							if (skipped.size || !index.reusable(capacity)) recent.delete(key);
-						if (changed) {
+						if (changed || query?.seed !== undefined) {
 							schedule();
 							suggest();
 						} else send({ type: 'indexed', stamp: version });

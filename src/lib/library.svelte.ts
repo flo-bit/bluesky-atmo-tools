@@ -29,13 +29,32 @@ export class Library {
 	#suggestionId = 0;
 	#lastQuery?: string;
 	#lastOrder?: Order;
+	#lastSeed?: string;
+	#modelId = 0;
+	#download = false;
+	model = $state<'off' | 'loading' | 'ready' | 'error'>('off');
+	setModel(enabled: boolean, download = false) {
+		this.model = enabled ? 'loading' : 'off';
+		this.#download = download;
+		this.#sendModel(enabled);
+	}
+	#sendModel(enabled: boolean) {
+		this.#port?.postMessage({
+			type: 'model',
+			enabled,
+			download: this.#download,
+			id: ++this.#modelId
+		} satisfies Request);
+	}
 	#sent?: string[];
-	search(q: string, order: Order, limit: number, following?: string[]) {
+	search(q: string, order: Order, limit: number, following?: string[], seed?: string) {
 		if (this.#port && following && this.#sent !== following) {
 			this.#port.postMessage({ type: 'following', dids: following } satisfies Request);
 			this.#sent = following;
 		}
-		if (this.#lastQuery !== q || this.#lastOrder !== order) this.result = undefined;
+		if (this.#lastQuery !== q || this.#lastOrder !== order || this.#lastSeed !== seed)
+			this.result = undefined;
+		this.#lastSeed = seed;
 		this.#lastQuery = q;
 		this.#lastOrder = order;
 		this.#port?.postMessage({
@@ -44,6 +63,7 @@ export class Library {
 			q,
 			order,
 			limit,
+			seed,
 			displayedId: untrack(() => this.result?.id)
 		} satisfies Request);
 	}
@@ -72,6 +92,9 @@ export class Library {
 		const error = () => {
 			if (!closed) {
 				this.storage = true;
+				if (this.model !== 'off') this.model = 'error';
+				this.#download = false;
+				this.result = undefined;
 				this.destroy();
 				this.#worker = undefined;
 			}
@@ -84,6 +107,15 @@ export class Library {
 			port1.onmessage = ({ data }: MessageEvent<Response>) => {
 				if (closed) return;
 				switch (data.type) {
+					case 'model':
+						if (data.id === this.#modelId) {
+							this.#download = false;
+							this.model = data.ready ? 'ready' : 'error';
+						}
+						break;
+					case 'invalidated':
+						if (data.id === this.#id) this.result = undefined;
+						break;
 					case 'indexed':
 						this.#indexed = data.stamp;
 						break;
@@ -92,7 +124,11 @@ export class Library {
 						this.#indexed = Math.max(this.#indexed, data.stamp);
 						this.result =
 							data.offset && this.result
-								? { ...data, posts: [...this.result.posts, ...data.posts] }
+								? {
+										...data,
+										posts: [...this.result.posts, ...data.posts],
+										eligible: data.eligible && [...(this.result.eligible ?? []), ...data.eligible]
+									}
 								: data;
 						break;
 					case 'suggestions':
@@ -116,6 +152,7 @@ export class Library {
 				[port2]
 			);
 			this.#port = port1;
+			untrack(() => this.#sendModel(this.model === 'loading' || this.model === 'ready'));
 		};
 		void start().catch(error);
 		return () => {

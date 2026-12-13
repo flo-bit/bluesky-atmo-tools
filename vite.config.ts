@@ -22,6 +22,9 @@ export default defineConfig({
 		}),
 		tailwindcss()
 	],
+	// Avoid a Vite dev reload on the first explicit worker import.
+	optimizeDeps: { include: ['@huggingface/tokenizers'] },
+	worker: { format: 'es' },
 	server: { host: '127.0.0.1', strictPort: true },
 	preview: { host: '127.0.0.1' }
 });

@@ -187,7 +187,7 @@ export function indexPost(
 		replies: post.replyCount ?? 0
 	};
 }
-export type Entry = ReturnType<typeof indexPost>;
+export type Entry = ReturnType<typeof indexPost> & { body?: string };
 
 // A short handle means its complete first label, never a substring or suffix.
 function handleMatches(handle: string, value: string) {

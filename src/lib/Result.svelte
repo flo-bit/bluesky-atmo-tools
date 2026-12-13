@@ -11,6 +11,7 @@
 	import { socialPostUrl, type PreferredSocialClient } from '@atmo-dev/kit/social';
 	import { clientName } from './social-client';
 	import {
+		ScanSearch,
 		Heart,
 		Repeat2,
 		MessageCircle,
@@ -26,11 +27,13 @@
 	let {
 		post,
 		refine,
+		similar,
 		signedIn,
 		socialClient
 	}: {
 		post: Post;
 		refine: (handle: string) => void;
+		similar?: () => void;
 		signedIn: boolean;
 		socialClient: PreferredSocialClient;
 	} = $props();
@@ -135,6 +138,14 @@
 				<span>
 					<Icon img={Heart} size={15} />{data.likeCount ?? 0}<span class="sr-only"> likes</span>
 				</span>
+				{#if similar && !warning}<button
+						class="-my-2 -mx-1.5 p-1.5 hover:text-[var(--blue)]"
+						title="Find similar posts"
+						aria-label="Find similar posts"
+						onclick={similar}
+					>
+						<Icon img={ScanSearch} size={18} />
+					</button>{/if}
 				{#if matches.length}
 					<Popover align="end" side="top" aria-label="Match details" class="text-sm p-3">
 						{#snippet trigger({ props })}

@@ -1,39 +1,16 @@
 import { Tokenizer } from '@huggingface/tokenizers';
+import { base, hashes, potion, unit } from '../../src/lib/potion';
 import wasm from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url';
 
 export type Embed = (text: string) => Promise<Float32Array>;
 const specs = {
-	potion: [
-		'minishlab/potion-base-8M/resolve/bf8b056651a2c21b8d2565580b8569da283cab23',
-		'model.safetensors',
-		'f65d0f325faadc1e121c319e2faa41170d3fa07d8c89abd48ca5358d9a223de2'
-	],
+	potion: [base, 'model.safetensors', hashes['model.safetensors']],
 	mini: [
 		'Xenova/all-MiniLM-L6-v2/resolve/751bff37182d3f1213fa05d7196b954e230abad9',
 		'onnx/model_quantized.onnx',
 		'afdb6f1a0e45b715d0bb9b11772f032c399babd23bfc31fed1c170afc848bdb1'
 	]
 } as const;
-function unit(vector: Float32Array) {
-	const norm = Math.sqrt(vector.reduce((s, n) => s + n * n, 0)) || 1;
-	for (let i = 0; i < vector.length; i++) vector[i] /= norm;
-	return vector;
-}
-function potion(buffer: ArrayBuffer, t: Tokenizer): Embed {
-	const length = Number(new DataView(buffer).getBigUint64(0, true));
-	const { embeddings: h } = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 8, length)));
-	if (h.dtype !== 'F32' || h.shape[1] !== 256) throw Error('Unexpected Potion table');
-	const table = new Float32Array(buffer, 8 + length + h.data_offsets[0], h.shape[0] * 256);
-	const unk = t.token_to_id('[UNK]');
-	return async (text) => {
-		const out = new Float32Array(256);
-		for (const id of t.encode(text, { add_special_tokens: false }).ids) {
-			if (id === unk || id >= h.shape[0]) continue;
-			for (let j = 0; j < 256; j++) out[j] += table[id * 256 + j];
-		}
-		return unit(out);
-	};
-}
 async function mini(buffer: ArrayBuffer, t: Tokenizer): Promise<Embed> {
 	const ort = await import('onnxruntime-web/wasm');
 	ort.env.wasm.numThreads = 1;
@@ -100,7 +77,8 @@ export async function load(model: keyof typeof specs, status: (s: string) => voi
 	]);
 	const files = performance.now() - start;
 	const tokenizer = new Tokenizer(config, settings);
-	const embed = model === 'mini' ? await mini(buffer, tokenizer) : potion(buffer, tokenizer);
+	const encoder = model === 'mini' ? await mini(buffer, tokenizer) : potion(buffer, tokenizer);
+	const embed: Embed = async (text) => encoder(text);
 	await embed('warm up');
 	return {
 		embed,
