@@ -85,14 +85,19 @@
 			{#if unavailable}
 				<p role="alert">Can’t open this browser’s storage. Allow site data and try again.</p>
 				<Button onclick={() => location.reload()}>Retry</Button>
-			{:else if $user.isInitializing}
-				<p role="status">Checking sign-in…</p>
 			{:else}
-				<LoginForm {login} showHeader={false} showApps={false} />
+				<!-- Rendered while auth initializes too, hidden, so the layout doesn't jump. -->
+				<LoginForm
+					{login}
+					showHeader={false}
+					showApps={false}
+					class={$user.isInitializing ? 'pending' : undefined}
+					inert={$user.isInitializing}
+				/>
 				{#if $user.authorizationError}<p class="notice" role="alert">
 						Sign-in didn’t finish. Try again or uncheck bookmarks for public history only.
 					</p>{/if}
-				<label class="privacy">
+				<label class="privacy" class:pending={$user.isInitializing} inert={$user.isInitializing}>
 					<input type="checkbox" bind:checked={bookmarks} />Sync bookmarks from Bluesky, Eurosky and
 					Blacksky (read-only).
 				</label>

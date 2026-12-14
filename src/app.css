@@ -122,6 +122,9 @@ a.open:hover {
 	gap: 0.62rem;
 	cursor: pointer;
 }
+.intro .pending {
+	visibility: hidden;
+}
 .privacy input {
 	width: 1rem;
 	height: 1rem;
