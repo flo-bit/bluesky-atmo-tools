@@ -98,8 +98,7 @@
 						Sign-in didn’t finish. Try again or uncheck bookmarks for public history only.
 					</p>{/if}
 				<label class="privacy" class:pending={$user.isInitializing} inert={$user.isInitializing}>
-					<input type="checkbox" bind:checked={bookmarks} />Sync bookmarks from Bluesky, Eurosky and
-					Blacksky (read-only).
+					<input type="checkbox" bind:checked={bookmarks} />Sync bookmarks
 				</label>
 			{/if}
 		</div>

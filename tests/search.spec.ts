@@ -407,7 +407,7 @@ test('bookmark login requests the exact read method for all audiences and does n
 			scope: ['atproto', 'rpc:app.bsky.bookmark.getBookmarks?aud=*'],
 			returnTo: '/search#source=bookmarks'
 		});
-	await page.getByLabel(/Sync bookmarks from/).uncheck();
+	await page.getByLabel('Sync bookmarks').uncheck();
 	await page.getByRole('button', { name: 'Log in' }).click();
 	await expect
 		.poll(() => page.evaluate(() => Reflect.get(window, 'loginOptions')))
