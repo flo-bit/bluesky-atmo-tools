@@ -7,5 +7,8 @@ allowBuilds:
 minimumReleaseAgeExclude:
   - '@atmo-dev/kit@0.46.1'
   - '@svelte-atproto/oauth@0.10.0'
+# miniflare pins ws exactly. Drop this once its own pin is 8.23.4 or newer.
+overrides:
+  'miniflare>ws': 8.23.4
 patchedDependencies:
   '@atmo-dev/kit@0.46.1': patches/@atmo-dev__kit@0.46.1.patch
